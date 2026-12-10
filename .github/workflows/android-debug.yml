@@ -1,0 +1,40 @@
+name: Android Debug APK (custom build)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: clients/android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install wrapper dependencies
+        working-directory: clients/android
+        run: npm ci
+      - name: Sync bundled web app into Android project
+        working-directory: clients/android
+        run: npx cap sync android
+      - name: Build debug APK (auto debug-signed, no secrets needed)
+        working-directory: clients/android/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightcord-custom-debug-apk
+          path: clients/android/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
